@@ -1,0 +1,84 @@
+// ES lives in the HTML; this is the EN dictionary. Toggle stores the choice in localStorage.
+const en = {
+  skip: 'Skip to content',
+  'nav.services': 'Services', 'nav.packs': 'Packages', 'nav.about': 'About us', 'nav.faq': 'FAQ',
+  'cta.book': 'Book a cleaning', 'cta.quote': 'Get a quote',
+  'hero.h1': 'Professional cleaning in Santo Domingo',
+  'hero.lead': 'Homes, Airbnb, offices and buildings. Book online Monday to Saturday from 8:00 and we confirm on the spot; your quote arrives on WhatsApp.',
+  'svc.h2': 'Cleaning and maintenance services', 'svc.lead': 'Twelve services for homes, rentals, businesses and buildings. Hover each one to see the work.',
+  'svc.1n': 'Residential', 'svc.1p': 'Bedrooms, bathrooms, kitchen and living room: dust, floors, surfaces and trash.',
+  'svc.2n': 'Airbnb and rentals', 'svc.2p': 'Fresh sheets and towels, restocking and handover photos between guests.',
+  'svc.3n': 'Offices, shops and public areas', 'svc.3p': 'Daily or weekly routines for desks, restrooms, hallways and shop windows.',
+  'svc.4n': 'Deep cleaning', 'svc.4p': 'Inside the fridge and oven, inside cabinets, baseboards and bathroom disinfection.',
+  'svc.5n': 'Windows, glass and facades', 'svc.5p': 'Glass, tracks and frames; pressure washing of facades, sidewalks and parking.',
+  'svc.6n': 'Air conditioners', 'svc.6p': 'Cleaning of filters, coils and drip pans so the unit cools better.',
+  'svc.7n': 'Maintenance and waterproofing', 'svc.7p': 'Roof waterproofing, water tanks and cisterns, touch-up painting and light repairs.',
+  'svc.8n': 'Post-construction, moves and upholstery', 'svc.8p': 'Construction dust, paint residue, sofas, mattresses and rugs.',
+  'pack.h2': 'Packages for every space.', 'pack.h2b': 'We send the price on WhatsApp based on size.',
+  'pack.ask': 'Get a quote for this package',
+  'pack.1n': 'Home Essentials', 'pack.1p': 'For the weekly or biweekly clean.',
+  'pack.1l': '<li>Bedrooms, living and dining room</li><li>Bathrooms and kitchen surfaces</li><li>Floors swept and mopped</li><li>Furniture dusted, trash taken out</li>',
+  'pack.2n': 'Airbnb Express', 'pack.2p': 'Between one checkout and the next check-in.',
+  'pack.2l': '<li>Full clean of the unit</li><li>Sheets and towels changed</li><li>Soap, paper and coffee restocked</li><li>Handover photos for the host</li>',
+  'pack.3n': 'Total Deep Clean', 'pack.3p': 'Once a month or before an important visit.',
+  'pack.3l': '<li>Everything in Home Essentials</li><li>Inside the fridge, oven and microwave</li><li>Cabinets, baseboards and doors</li><li>Windows, tracks and bathroom disinfection</li>',
+  'pack.4n': 'Move-in and Post-construction', 'pack.4p': 'To move into or hand over a property.',
+  'pack.4l': '<li>Construction dust and fine debris</li><li>Paint and cement residue</li><li>Glass, frames and closets</li><li>Bathrooms and kitchen ready to use</li>',
+  'pack.5n': 'Office and Retail', 'pack.5p': 'A fixed plan, outside your business hours.',
+  'pack.5l': '<li>Desks, meeting rooms and common areas</li><li>Staff restrooms and kitchen</li><li>Shop windows and entrance</li><li>Daily, weekly or biweekly</li>',
+  'pack.6n': 'Full Maintenance', 'pack.6p': 'For homes, buildings and premises you want to look after.',
+  'pack.6l': '<li>Air conditioner cleaning</li><li>Roof inspection and waterproofing</li><li>Water tanks and cisterns</li><li>Facade pressure washing</li>',
+  'about.label': 'Our mission',
+  'about.statement': 'We are a new team in Santo Domingo with a simple idea: walk into your home or business as if it were ours, arrive at the time we agreed, and not leave until <strong>every corner</strong> looks the way you want it.',
+  'val.h2': 'A&amp;C Aura Cleaning vision and values',
+  'val.vision': 'We want to be the cleaning and maintenance company that families and businesses in Santo Domingo recommend for its care, its punctuality and its results.',
+  'val.1n': 'Trust', 'val.1p': 'The same team on every visit, whenever possible.',
+  'val.2n': 'Punctuality', 'val.2p': 'We arrive at the time you booked on the site.',
+  'val.3n': 'Detail', 'val.3p': 'A task list for every space, checked before we leave.',
+  'val.4n': 'Transparency', 'val.4p': 'A clear quote on WhatsApp before we start.',
+  'book.h2': 'Book your cleaning online', 'book.lead': 'Pick a free day and time. If staff is available, the booking is confirmed instantly and sent to your email.',
+  'book.change': 'Need to change or cancel? Message us on WhatsApp at +1 829 989 5998.',
+  'f.name': 'Full name', 'f.phone': 'WhatsApp', 'f.email': 'Email', 'f.address': 'Exact property address',
+  'f.type': 'Type of space', 'f.service': 'Service', 'f.rooms': 'Bedrooms', 'f.baths': 'Bathrooms',
+  'f.date': 'Day', 'f.time': 'Time', 'f.notes': 'Notes (optional)',
+  'f.consent': 'I agree that my data is stored to manage this booking, as per the <a href="privacy.html">privacy policy</a>.',
+  'e.name': 'Write your name.', 'e.phone': 'Write a WhatsApp number with 10 digits or more.', 'e.email': 'Write an email with an @, like name@gmail.com.',
+  'e.address': 'Write street, number and area.', 'e.type': 'Choose the type of space.', 'e.service': 'Choose a service.',
+  'e.rooms': 'Write a number from 0 to 50.', 'e.baths': 'Write a number from 0 to 50.', 'e.date': 'Choose a day from Monday to Saturday.',
+  'e.time': 'Choose a free time.', 'e.consent': 'Tick the box to book.',
+  'o.choose': 'Choose one', 'o.res': 'House or apartment', 'o.airbnb': 'Airbnb or rental', 'o.office': 'Office', 'o.shop': 'Shop or premises',
+  'o.public': 'Public area or building', 'o.general': 'General cleaning', 'o.deep': 'Deep cleaning', 'o.turnover': 'Guest turnover',
+  'o.post': 'Post-construction or move', 'o.windows': 'Windows and facades', 'o.ac': 'Air conditioners', 'o.maint': 'Maintenance or waterproofing',
+  'o.pickday': 'Pick a day first',
+  'st.1n': 'You book', 'st.1p': 'Choose a day and time; taken times cannot be picked.',
+  'st.2n': 'We confirm', 'st.2p': 'You get the confirmation by email and we message you the quote on WhatsApp.',
+  'st.3n': 'We clean', 'st.3p': 'We remind you the day before. When we finish, we ask for your review on Google.',
+  'rev.h2': 'What our clients say on Google',
+  'faq.h2': 'Questions about cleaning and bookings',
+  'faq.1q': 'How much does a cleaning cost?', 'faq.1a': 'It depends on size, bedrooms, bathrooms and the service. We send the quote on WhatsApp before the visit.',
+  'faq.2q': 'Which areas do you cover?', 'faq.2a': 'All of Santo Domingo: Distrito Nacional, Santo Domingo Este, Oeste and Norte.',
+  'faq.3q': 'How do I change or cancel my booking?', 'faq.3a': 'Message us on WhatsApp at +1 829 989 5998 with your booking number.',
+  'faq.4q': 'Do you bring products and equipment?', 'faq.4a': 'Yes. If you prefer we use your products, say so in the booking notes.',
+  'faq.5q': 'Why is the time I want not available?', 'faq.5a': 'Because all our staff is already booked at that time. Try another time or day, or message us.',
+  'faq.6q': 'Do you offer contracts for companies?', 'faq.6a': 'Yes: daily, weekly or biweekly cleaning for offices, shops and buildings.',
+  'close.h2': 'Book your cleaning today', 'close.lead': 'Monday to Saturday, from 8:00 in the morning.',
+  'foot.lede': 'Cleaning and maintenance for homes, rentals and businesses in Santo Domingo.',
+  'foot.contact': 'Contact', 'foot.links': 'This site', 'foot.privacy': 'Privacy', 'foot.credits': 'Illustrative photos from Wikimedia Commons',
+};
+
+const es = {};
+document.querySelectorAll('[data-i18n]').forEach(el => { es[el.dataset.i18n] ??= el.innerHTML; });
+export let lang = localStorage.getItem('lang') === 'en' ? 'en' : 'es';
+
+function apply() {
+  const dict = lang === 'en' ? en : es;
+  document.documentElement.lang = lang;
+  document.querySelectorAll('[data-i18n]').forEach(el => { const t = dict[el.dataset.i18n]; if (t != null) el.innerHTML = t; });
+  const btn = document.querySelector('[data-lang-toggle]');
+  if (btn) { btn.textContent = lang === 'en' ? 'ES' : 'EN'; btn.setAttribute('aria-label', lang === 'en' ? 'Ver en español' : 'Read in English'); }
+  document.dispatchEvent(new CustomEvent('langchange', { detail: lang }));
+}
+document.querySelector('[data-lang-toggle]')?.addEventListener('click', () => {
+  lang = lang === 'en' ? 'es' : 'en'; localStorage.setItem('lang', lang); apply();
+});
+if (lang === 'en') apply();
