@@ -45,7 +45,18 @@ Nota: Meta solo permite texto libre dentro de las 24 h siguientes a un mensaje d
 
 Contraseñas con `scrypt`; sesión firmada en cookie `HttpOnly` + `SameSite=Strict` (+ `Secure` en producción) de 8 h; cambios del panel solo en JSON (anti-CSRF); límite de intentos (login 10/15 min, reservas 10/h por IP); validación de todo en el servidor; consultas parametrizadas; CSP sin scripts en línea, `X-Frame-Options`, HSTS en producción; el panel pinta los datos con `textContent` (sin XSS); la base de datos y `.env` no se sirven. Cada reserva guarda su propio contacto, así que una reserva posterior con el mismo correo no redirige mensajes de otra.
 
-En producción: `NODE_ENV=production`, HTTPS delante (Nginx, Caddy o el hosting), `TRUST_PROXY=1` si hay proxy, y copia de seguridad periódica de `data/aura.db`.
+## Publicar con dominio y hosting
+
+El hosting tiene que ejecutar **Node.js 22.13 o superior** (un VPS, Render, Railway, Hostinger VPS, DigitalOcean…). Un hosting compartido solo de PHP no sirve para las reservas ni el panel.
+
+1. Sube el proyecto (o conecta el repositorio de GitHub) y ejecuta `npm install --omit=dev`.
+2. Crea el `.env` en el servidor a partir de `.env.example`: `NODE_ENV=production`, un `SESSION_SECRET` nuevo y largo, `ADMIN_USER` y `ADMIN_PASSWORD` propios, y las credenciales de correo, WhatsApp y Google.
+3. Arranca con `npm start` (o `pm2 start server.js --name aura` para que se reinicie solo). Escucha en `PORT` (3000 por defecto).
+4. Pon HTTPS delante (Nginx, Caddy o el panel del hosting) apuntando al puerto, y `TRUST_PROXY=1`.
+5. La base de datos es el archivo `data/aura.db`: el disco debe ser permanente y conviene copiarlo cada día.
+6. Cuando tengas el dominio, cambia en `public/index.html` la etiqueta `og:image` a la dirección completa (`https://tudominio.com/share.jpg`) para que la vista previa salga al compartir el enlace.
+
+Sin servidor (GitHub Pages) la web se ve completa y las reservas se envían por WhatsApp; el panel no funciona.
 
 ## Pendiente del cliente
 

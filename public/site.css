@@ -45,7 +45,6 @@
 .book-photo { aspect-ratio: 3 / 2; }
 .faq-photo { aspect-ratio: 4 / 5; }
 .faq p { opacity: 1; color: var(--p-ink); }
-#preguntas { padding-bottom: var(--s-10, 80px); }
 @media (max-width: 1023px) { .faq-photo { aspect-ratio: 3 / 2; } }
 
 /* ---- Smooth travel: nav links glide, and the wheel lands on the next section ---- */
@@ -56,11 +55,13 @@ html { scroll-behavior: smooth; }
   @keyframes rise { from { opacity: 0; transform: translateY(48px); } }
 }
 
-/* ---- Every section grows with its content at every width: nothing overlaps the next one ---- */
-@media (min-width: 640px) {
-  main > section:not(.hero), footer.closing { height: auto; min-height: calc(var(--h, 1) * 100svh); display: flex; flex-direction: column; }
-  main > section:not(.hero) > .wrap, footer.closing > .wrap { flex: 1 0 auto; height: auto; min-height: 0; }
+/* ---- Sections as tall as their content (no forced screen heights, no empty bands), the same gap everywhere ---- */
+main > section.section:not(.hero), main > section.follow, footer.closing.footer {
+  height: auto; min-height: 0; display: block;
+  padding-top: calc(var(--nav) + clamp(16px, 3vw, 32px)); padding-bottom: clamp(32px, 4vw, 48px);
 }
+main > section.section:not(.hero) > .wrap, footer.closing.footer > .wrap { height: auto; min-height: 0; }
+#preguntas { padding-bottom: clamp(32px, 4vw, 48px); }
 
 /* ---- FAQ: click the question, the answer slides down (.qa, not the kit's always-open .faq) ---- */
 :root { interpolate-size: allow-keywords; }
@@ -82,3 +83,31 @@ html { scroll-behavior: smooth; }
 .svc-photo .frame__img { object-fit: cover; }
 @media (min-width: 1024px) { .svc-photo { position: sticky; top: calc(var(--nav) + 24px); } }
 @media (max-width: 1023px) { .svc-photo { max-width: 560px; } }
+
+/* ---- Hero: two more photos take turns over the first, with a slow zoom ---- */
+.hero__slides { overflow: hidden; pointer-events: none; }
+.hero__slides img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .hero__slides img { animation: hero-slide 18s ease-in-out infinite, hero-zoom 18s ease-in-out infinite; }
+  .hero__slides img:nth-child(1) { animation-delay: 5s; }
+  .hero__slides img:nth-child(2) { animation-delay: 11s; }
+  picture.hero__bg img { animation: hero-zoom 18s ease-in-out infinite alternate; }
+  @keyframes hero-slide { 0%, 100% { opacity: 0; } 7%, 33% { opacity: 1; } 40% { opacity: 0; } }
+  @keyframes hero-zoom { from { transform: scale(1); } to { transform: scale(1.08); } }
+}
+
+/* ---- Mission: the heading leads, the statement reads at lead size ---- */
+#nosotros h2 { margin: 0 0 var(--s-5); }
+#nosotros .mo-wh__text { font-size: clamp(1.125rem, 1.6vw, 1.5rem); line-height: 1.55; max-width: 60ch; }
+
+/* ---- Follow us: a dark band with the two networks ---- */
+main > section.follow { background: #1b1d20; color: #ecebe8; text-align: center; padding-inline: 24px; padding-top: clamp(56px, 7vw, 88px); padding-bottom: clamp(56px, 7vw, 88px); }
+.follow h2 { color: #ecebe8; font-size: clamp(1.5rem, 3vw, 2.25rem); margin: 0 auto var(--s-3); max-width: 32ch; }
+.follow p { margin: 0 auto var(--s-7, 40px); max-width: 46ch; color: #b9bcc2; }
+.follow__links { display: flex; justify-content: center; gap: clamp(32px, 8vw, 112px); }
+.follow__links a { width: clamp(88px, 10vw, 112px); aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center; transition: transform .25s var(--ease), box-shadow .25s; }
+.follow__links a:hover { transform: translateY(-4px) scale(1.04); box-shadow: 0 12px 28px rgb(0 0 0 / .35); }
+.follow__links a:focus-visible { outline: 3px solid #fff; outline-offset: 4px; }
+.follow__links img { width: 46%; height: auto; filter: brightness(0) invert(1); }
+.follow__fb { background: #2f4b85; }
+.follow__ig { background: #a0102a; }
