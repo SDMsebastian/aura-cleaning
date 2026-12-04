@@ -96,8 +96,17 @@ async function loadEmployees() {
     box.addEventListener('change', async () => { await api(`employees/${e.id}`, { method: 'PATCH', body: { active: box.checked } }); loadEmployees(); });
     const name = el('input', { className: 'name-input', value: e.name, maxLength: 80, ariaLabel: `Nombre de ${e.name}` });
     name.addEventListener('change', async () => { if (name.value.trim()) await api(`employees/${e.id}`, { method: 'PATCH', body: { name: name.value } }); loadEmployees(); });
+    const del = el('button', { type: 'button', className: 'btn btn--danger', textContent: 'Eliminar', ariaLabel: `Eliminar a ${e.name}` });
+    del.addEventListener('click', async () => {
+      if (!confirm(`¿Eliminar a ${e.name}? No se puede deshacer.
+
+Sus reservas, también las completadas, quedarán sin empleado. Si quieres conservar su historial, desactívalo.`)) return;
+      try { await api(`employees/${e.id}`, { method: 'DELETE', body: {} }); } // the server only takes changes sent as JSON
+      catch (err) { if (err.message === 'login') return; if (err.message !== 'not_found') alert('No se pudo eliminar. Inténtalo de nuevo.'); }
+      loadEmployees();
+    });
     return el('tr', {}, cell('Nombre', name), cell('Teléfono', el('span', { textContent: e.phone || '—' })),
-      cell('Ahora', el('span', { textContent: e.busy ? 'En un servicio' : 'Disponible' })), cell('Activo', box));
+      cell('Ahora', el('span', { textContent: e.busy ? 'En un servicio' : 'Disponible' })), cell('Activo', box), cell('Eliminar', del));
   }));
 }
 $('#add-employee').addEventListener('submit', async e => {

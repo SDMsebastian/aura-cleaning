@@ -1,7 +1,7 @@
 import express from 'express';
 import { fileURLToPath } from 'node:url';
 import { randomBytes } from 'node:crypto';
-import { openDb, availability, createBooking, getBooking, listBookings, assignEmployee, SLOTS, STATUSES } from './db.js';
+import { openDb, availability, createBooking, getBooking, listBookings, assignEmployee, deleteEmployee, SLOTS, STATUSES } from './db.js';
 import { hashPassword, checkPassword, makeSession, readSession, cookieOpts, rateLimit, securityHeaders } from './security.js';
 import { notifyCustomer, notifyAdmin, sendReminders, googleReviews, waLink, messages } from './notify.js';
 
@@ -133,6 +133,8 @@ export function createApp(db, { secret = process.env.SESSION_SECRET || randomByt
     if (!r.rowCount) return res.status(404).json({ error: 'not_found' });
     res.json({ ok: true });
   });
+  app.delete('/api/admin/employees/:id', auth, async (req, res) =>
+    await deleteEmployee(db, int(req.params.id, 1, 1e9)) ? res.json({ ok: true }) : res.status(404).json({ error: 'not_found' }));
 
   app.get('/api/admin/contacts', auth, async (_req, res) => res.json((await db.query(`SELECT ct.*, b.code FROM contacts ct
     LEFT JOIN bookings b ON b.id = ct.booking_id ORDER BY ct.id DESC LIMIT 200`)).rows));
@@ -164,8 +166,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     if (!process.env.ADMIN_USER) { console.error('No hay administradores. Pon ADMIN_USER y ADMIN_PASSWORD en .env.'); process.exit(1); }
     await seedAdmin(db, process.env.ADMIN_USER, process.env.ADMIN_PASSWORD);
     console.log(`Administrador ${process.env.ADMIN_USER} creado.`);
+    await seedStaff(db); // first start only: a team the owner deleted must not come back
   }
-  await seedStaff(db);
   setInterval(() => sendReminders(db).catch(console.error), 3600e3);
   sendReminders(db).catch(console.error);
   const port = Number(process.env.PORT || 3000);

@@ -109,5 +109,9 @@ export async function assignEmployee(db, bookingId, employeeId) {
   });
 }
 
+// Their bookings stay, without an employee. Returns false when there is no such employee.
+export const deleteEmployee = async (db, id) => (await db.query(`WITH freed AS (UPDATE bookings SET employee_id = NULL WHERE employee_id = $1)
+  DELETE FROM employees WHERE id = $1`, [id])).rowCount > 0;
+
 export const logContact = (db, c) => db.query(`INSERT INTO contacts (customer_id, booking_id, channel, kind, status, detail)
   VALUES ($1, $2, $3, $4, $5, $6)`, [c.customer_id ?? null, c.booking_id ?? null, c.channel, c.kind, c.status, c.detail ?? null]);

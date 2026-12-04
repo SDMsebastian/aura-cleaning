@@ -127,6 +127,17 @@ test('inactive employee lowers capacity', async () => {
   assert.equal(slots[2].free, 1);
 });
 
+test('deleting an employee keeps their bookings, unassigned', async () => {
+  const { id } = await (await req('/api/admin/employees', { method: 'POST', body: { name: 'Temporal' } })).json();
+  const { rows: [b] } = await db.query('SELECT id, employee_id FROM bookings LIMIT 1');
+  await db.query('UPDATE bookings SET employee_id = $1 WHERE id = $2', [id, b.id]);
+  const del = () => req(`/api/admin/employees/${id}`, { method: 'DELETE', body: {} });
+  assert.equal((await del()).status, 200);
+  assert.equal((await db.query('SELECT employee_id FROM bookings WHERE id = $1', [b.id])).rows[0].employee_id, null);
+  assert.equal((await del()).status, 404);
+  await db.query('UPDATE bookings SET employee_id = $1 WHERE id = $2', [b.employee_id, b.id]);
+});
+
 test('reminders go once, the day before', async () => {
   const dayBefore = new Date(Date.parse(nextMonday + 'T12:00:00Z') - 864e5); // noon the day before, UTC
   const n = await sendReminders(db, dayBefore);
