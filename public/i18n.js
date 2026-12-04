@@ -65,16 +65,22 @@ const en = {
   'close.h2': 'Book your cleaning today', 'close.lead': 'Monday to Saturday, from 8:00 in the morning.',
   'foot.lede': 'Cleaning and maintenance for homes, rentals and businesses in Santo Domingo.',
   'foot.contact': 'Contact', 'foot.links': 'This site', 'foot.privacy': 'Privacy', 'foot.credits': 'Illustrative photos from Wikimedia Commons',
+  'l.menu': 'Menu', 'l.wa': 'Message us on WhatsApp',
+  title: 'A&C Aura Cleaning: cleaning and maintenance in Santo Domingo',
 };
 
 const es = {};
 document.querySelectorAll('[data-i18n]').forEach(el => { es[el.dataset.i18n] ??= el.innerHTML; });
+document.querySelectorAll('[data-i18n-label]').forEach(el => { es[el.dataset.i18nLabel] ??= el.getAttribute('aria-label'); });
+es.title = document.title;
 export let lang = localStorage.getItem('lang') === 'en' ? 'en' : 'es';
 
 function apply() {
   const dict = lang === 'en' ? en : es;
   document.documentElement.lang = lang;
   document.querySelectorAll('[data-i18n]').forEach(el => { const t = dict[el.dataset.i18n]; if (t != null) el.innerHTML = t; });
+  document.querySelectorAll('[data-i18n-label]').forEach(el => { const t = dict[el.dataset.i18nLabel]; if (t != null) el.setAttribute('aria-label', t); });
+  document.title = dict.title;
   const btn = document.querySelector('[data-lang-toggle]');
   if (btn) { btn.textContent = lang === 'en' ? 'ES' : 'EN'; btn.setAttribute('aria-label', lang === 'en' ? 'Ver en español' : 'Read in English'); }
   document.dispatchEvent(new CustomEvent('langchange', { detail: lang }));

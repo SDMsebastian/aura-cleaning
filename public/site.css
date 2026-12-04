@@ -37,7 +37,16 @@
 .values { margin-top: var(--s-6); }
 .steps span, .faq p { color: var(--p-ink); }
 @media (max-width: 1023px) {
-  .nav__actions .btn { display: none; } /* the sheet and the hero carry the booking button on small screens */
+  .nav__actions .btn { display: none; } /* the hero carries the booking button on small screens */
+  .nav:not(.is-open) .nav__actions > .lang-toggle { display: inline-flex; align-items: center; justify-content: center; font-weight: 600; }
+  .nav.is-open .nav__actions .btn { display: inline-flex; align-items: center; justify-content: center; }
+  .nav.is-open .nav__actions .lang-toggle { border: 1px solid var(--line); border-radius: 999px; font-weight: 600; }
+  body.nav-locked .wa-float { display: none; }
+}
+@media (max-width: 374px) { /* logo, EN and the menu button on one line at 320 */
+  .nav__logo { font-size: 15px; }
+  .brand-mark { height: 26px; margin-right: 6px; }
+  .nav:not(.is-open) .nav__actions > .lang-toggle { min-width: 36px; padding-inline: 4px; }
   #valores .frame--fill, #servicios .frame--fill { position: relative; height: auto; min-height: 0; aspect-ratio: 3 / 2; }
 }
 @media (max-width: 639px) { .wa-float { width: 48px; height: 48px; right: 12px; bottom: 16px; } .wa-float img { width: 28px; height: 28px; } }
