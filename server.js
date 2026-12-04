@@ -48,16 +48,16 @@ export function createApp(db, { secret = process.env.SESSION_SECRET || randomByt
   app.use(express.json({ limit: '10kb' }));
 
   // ---- public API
-  app.get('/api/availability', (req, res) => {
+  app.get('/api/availability', async (req, res) => {
     if (!validDate(req.query.date)) return res.json({ date: req.query.date, slots: [] });
-    res.json({ date: req.query.date, slots: availability(db, req.query.date) });
+    res.json({ date: req.query.date, slots: await availability(db, req.query.date) });
   });
 
   app.post('/api/bookings', rateLimit({ windowMs: 3600e3, max: bookingLimit }), async (req, res) => {
     if (!req.is('application/json')) return res.status(415).json({ error: 'json_required' });
     const { b, errors } = validateBooking(req.body || {});
     if (errors.length) return res.status(400).json({ error: 'invalid', fields: errors });
-    const booking = createBooking(db, b);
+    const booking = await createBooking(db, b);
     if (!booking) return res.status(409).json({ error: 'slot_full' });
     res.status(201).json({ code: booking.code, date: booking.date, time: booking.time, status: booking.status });
     // after the reply: the customer never waits on mail or WhatsApp
@@ -69,75 +69,73 @@ export function createApp(db, { secret = process.env.SESSION_SECRET || randomByt
 
   // ---- admin auth
   const cookie = req => Object.fromEntries((req.headers.cookie || '').split(/;\s*/).map(c => c.split('=')).filter(([k, v]) => k && v));
-  const auth = (req, res, next) => {
+  const auth = async (req, res, next) => {
     const id = readSession(secret, cookie(req).aura_session);
-    if (!id || !db.prepare('SELECT 1 FROM admins WHERE id = ?').get(id)) return res.status(401).json({ error: 'login_required' });
+    if (!id || !(await db.query('SELECT 1 FROM admins WHERE id = $1', [id])).rowCount) return res.status(401).json({ error: 'login_required' });
     // CSRF: the cookie is SameSite=Strict and every change must be JSON, which a cross-site form cannot send
     if (req.method !== 'GET' && !req.is('application/json')) return res.status(415).json({ error: 'json_required' });
     req.adminId = id; next();
   };
 
-  app.post('/api/admin/login', rateLimit({ windowMs: 15 * 60e3, max: 10 }), (req, res) => {
+  app.post('/api/admin/login', rateLimit({ windowMs: 15 * 60e3, max: 10 }), async (req, res) => {
     const { username, password } = req.body || {};
-    const a = typeof username === 'string' && db.prepare('SELECT * FROM admins WHERE username = ?').get(username);
+    const a = typeof username === 'string' && (await db.query('SELECT * FROM admins WHERE lower(username) = lower($1)', [username])).rows[0];
     if (!a || typeof password !== 'string' || !checkPassword(password, a.pass_hash)) return res.status(401).json({ error: 'bad_credentials' });
     res.cookie('aura_session', makeSession(secret, a.id), cookieOpts(secure)).json({ username: a.username });
   });
   app.post('/api/admin/logout', (_req, res) => res.clearCookie('aura_session', { path: '/' }).json({ ok: true }));
-  app.get('/api/admin/me', auth, (req, res) => res.json(db.prepare('SELECT username FROM admins WHERE id = ?').get(req.adminId)));
+  app.get('/api/admin/me', auth, async (req, res) => res.json((await db.query('SELECT username FROM admins WHERE id = $1', [req.adminId])).rows[0]));
 
   // ---- admin data
-  app.get('/api/admin/bookings', auth, (req, res) => {
+  app.get('/api/admin/bookings', auth, async (req, res) => {
     const date = /^\d{4}-\d{2}-\d{2}$/.test(req.query.date || '') ? req.query.date : undefined;
     const status = STATUSES.includes(req.query.status) ? req.query.status : undefined;
-    res.json(listBookings(db, { date, status }).map(b => ({ ...b, wa: waLink(b.phone, messages.confirm(b).text) })));
+    res.json((await listBookings(db, { date, status })).map(b => ({ ...b, wa: waLink(b.phone, messages.confirm(b).text) })));
   });
 
   app.patch('/api/admin/bookings/:id', auth, async (req, res) => {
     const id = int(req.params.id, 1, 1e9);
-    const before = id && getBooking(db, id);
+    const before = id && await getBooking(db, id);
     if (!before) return res.status(404).json({ error: 'not_found' });
     const { status, employee_id } = req.body || {};
     if (employee_id !== undefined) {
-      const err = assignEmployee(db, id, employee_id === null ? null : int(employee_id, 1, 1e9));
+      const err = await assignEmployee(db, id, employee_id === null ? null : int(employee_id, 1, 1e9));
       if (err) return res.status(409).json({ error: err });
     }
     if (status !== undefined) {
       if (!STATUSES.includes(status)) return res.status(400).json({ error: 'bad_status' });
-      db.prepare('UPDATE bookings SET status = ? WHERE id = ?').run(status, id);
+      await db.query('UPDATE bookings SET status = $1 WHERE id = $2', [status, id]);
     }
-    const after = getBooking(db, id);
-    if (after.status === 'completado' && !after.review_sent) {
-      db.prepare('UPDATE bookings SET review_sent = 1 WHERE id = ?').run(id);
+    const after = await getBooking(db, id);
+    if (after.status === 'completado' && (await db.query('UPDATE bookings SET review_sent = 1 WHERE id = $1 AND review_sent = 0', [id])).rowCount) {
       await notifyCustomer(db, after, 'review');
     }
-    res.json(getBooking(db, id));
+    res.json(await getBooking(db, id));
   });
 
-  app.get('/api/admin/employees', auth, (_req, res) => res.json(db.prepare(`SELECT e.*,
-    (SELECT COUNT(*) FROM bookings b WHERE b.employee_id = e.id AND b.status = 'en_proceso') busy FROM employees e ORDER BY e.name`).all()));
-  app.post('/api/admin/employees', auth, (req, res) => {
+  app.get('/api/admin/employees', auth, async (_req, res) => res.json((await db.query(`SELECT e.*,
+    (SELECT COUNT(*) FROM bookings b WHERE b.employee_id = e.id AND b.status = 'en_proceso')::int busy FROM employees e ORDER BY e.name`)).rows));
+  app.post('/api/admin/employees', auth, async (req, res) => {
     const name = str(req.body?.name, 80), phone = req.body?.phone ? str(req.body.phone, 20) : null;
     if (!name) return res.status(400).json({ error: 'invalid' });
-    const { lastInsertRowid } = db.prepare('INSERT INTO employees (name, phone) VALUES (?, ?)').run(name, phone);
-    res.status(201).json(db.prepare('SELECT * FROM employees WHERE id = ?').get(lastInsertRowid));
+    res.status(201).json((await db.query('INSERT INTO employees (name, phone) VALUES ($1, $2) RETURNING *', [name, phone])).rows[0]);
   });
-  app.patch('/api/admin/employees/:id', auth, (req, res) => {
+  app.patch('/api/admin/employees/:id', auth, async (req, res) => {
     const { active, name } = req.body || {}, id = int(req.params.id, 1, 1e9);
     if (name !== undefined) { // rename
       const n = str(name, 80);
       if (!n) return res.status(400).json({ error: 'invalid' });
-      const r = db.prepare('UPDATE employees SET name = ? WHERE id = ?').run(n, id);
-      return r.changes ? res.json({ ok: true }) : res.status(404).json({ error: 'not_found' });
+      const r = await db.query('UPDATE employees SET name = $1 WHERE id = $2', [n, id]);
+      return r.rowCount ? res.json({ ok: true }) : res.status(404).json({ error: 'not_found' });
     }
     if (typeof active !== 'boolean') return res.status(400).json({ error: 'invalid' });
-    const r = db.prepare('UPDATE employees SET active = ? WHERE id = ?').run(active ? 1 : 0, id);
-    if (!r.changes) return res.status(404).json({ error: 'not_found' });
+    const r = await db.query('UPDATE employees SET active = $1 WHERE id = $2', [active ? 1 : 0, id]);
+    if (!r.rowCount) return res.status(404).json({ error: 'not_found' });
     res.json({ ok: true });
   });
 
-  app.get('/api/admin/contacts', auth, (_req, res) => res.json(db.prepare(`SELECT ct.*, b.code FROM contacts ct
-    LEFT JOIN bookings b ON b.id = ct.booking_id ORDER BY ct.id DESC LIMIT 200`).all()));
+  app.get('/api/admin/contacts', auth, async (_req, res) => res.json((await db.query(`SELECT ct.*, b.code FROM contacts ct
+    LEFT JOIN bookings b ON b.id = ct.booking_id ORDER BY ct.id DESC LIMIT 200`)).rows));
 
   app.use('/api', (_req, res) => res.status(404).json({ error: 'not_found' }));
   app.use(express.static(fileURLToPath(new URL('./public', import.meta.url)), { extensions: ['html'] }));
@@ -145,30 +143,29 @@ export function createApp(db, { secret = process.env.SESSION_SECRET || randomByt
   return app;
 }
 
-export function seedAdmin(db, username, password) {
+export async function seedAdmin(db, username, password) {
   if (!username || !password || password.length < 10) throw new Error('El usuario necesita una contraseña de 10 caracteres o más.');
-  db.prepare('INSERT INTO admins (username, pass_hash) VALUES (?, ?) ON CONFLICT(username) DO UPDATE SET pass_hash = excluded.pass_hash')
-    .run(username, hashPassword(password));
+  await db.query('INSERT INTO admins (username, pass_hash) VALUES ($1, $2) ON CONFLICT (lower(username)) DO UPDATE SET pass_hash = excluded.pass_hash',
+    [username, hashPassword(password)]);
 }
 
 // The client's team (8 employees) so every day starts bookable; the owner renames them in the panel.
-export function seedStaff(db, n = Number(process.env.STAFF_COUNT || 8)) {
-  if (db.prepare('SELECT 1 FROM employees').get()) return;
-  const add = db.prepare('INSERT INTO employees (name) VALUES (?)');
-  for (let i = 1; i <= n; i++) add.run(`Empleado ${i}`);
+export async function seedStaff(db, n = Number(process.env.STAFF_COUNT || 8)) {
+  if ((await db.query('SELECT 1 FROM employees LIMIT 1')).rowCount) return;
+  for (let i = 1; i <= n; i++) await db.query('INSERT INTO employees (name) VALUES ($1)', [`Empleado ${i}`]);
   console.log(`${n} empleados creados: cámbiales el nombre en el panel.`);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   try { process.loadEnvFile(); } catch {}
   if (!process.env.SESSION_SECRET) console.warn('SESSION_SECRET no está en .env: las sesiones se cierran al reiniciar.');
-  const db = openDb();
-  if (!db.prepare('SELECT 1 FROM admins').get()) {
+  const db = await openDb();
+  if (!(await db.query('SELECT 1 FROM admins LIMIT 1')).rowCount) {
     if (!process.env.ADMIN_USER) { console.error('No hay administradores. Pon ADMIN_USER y ADMIN_PASSWORD en .env.'); process.exit(1); }
-    seedAdmin(db, process.env.ADMIN_USER, process.env.ADMIN_PASSWORD);
+    await seedAdmin(db, process.env.ADMIN_USER, process.env.ADMIN_PASSWORD);
     console.log(`Administrador ${process.env.ADMIN_USER} creado.`);
   }
-  seedStaff(db);
+  await seedStaff(db);
   setInterval(() => sendReminders(db).catch(console.error), 3600e3);
   sendReminders(db).catch(console.error);
   const port = Number(process.env.PORT || 3000);

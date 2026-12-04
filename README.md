@@ -1,17 +1,17 @@
 # A&C Aura Cleaning — web, reservas y panel
 
-Web bilingüe (ES/EN) con reservas en línea, base de datos SQLite y panel de administración.
+Web bilingüe (ES/EN) con reservas en línea, base de datos Postgres en Supabase y panel de administración.
 El inventario del documento y la arquitectura están en [PLAN.md](PLAN.md).
 
 ## Arrancar
 
-Necesita Node.js 22.5 o superior (usa `node:sqlite`, que viene incluido).
+Necesita Node.js 22.13 o superior y un proyecto de Supabase. Las tablas se crean solas al arrancar, en el esquema privado `aura`.
 
 ```powershell
 npm install
-copy .env.example .env   # y rellena SESSION_SECRET, ADMIN_USER y ADMIN_PASSWORD (10+ caracteres)
+copy .env.example .env   # y rellena DATABASE_URL, SESSION_SECRET, ADMIN_USER y ADMIN_PASSWORD (10+ caracteres)
 npm start                # http://localhost:3000  ·  panel: http://localhost:3000/admin/
-npm test                 # 14 pruebas: reservas, cupos, panel, seguridad, recordatorios
+npm test                 # 15 pruebas: reservas, cupos, panel, seguridad, recordatorios
 ```
 
 Encargados de reservas (el dueño ya se crea desde `.env`):
@@ -50,10 +50,10 @@ Contraseñas con `scrypt`; sesión firmada en cookie `HttpOnly` + `SameSite=Stri
 El hosting tiene que ejecutar **Node.js 22.13 o superior** (un VPS, Render, Railway, Hostinger VPS, DigitalOcean…). Un hosting compartido solo de PHP no sirve para las reservas ni el panel.
 
 1. Sube el proyecto (o conecta el repositorio de GitHub) y ejecuta `npm install --omit=dev`.
-2. Crea el `.env` en el servidor a partir de `.env.example`: `NODE_ENV=production`, un `SESSION_SECRET` nuevo y largo, `ADMIN_USER` y `ADMIN_PASSWORD` propios, y las credenciales de correo, WhatsApp y Google.
+2. Crea el `.env` en el servidor a partir de `.env.example`: `NODE_ENV=production`, un `SESSION_SECRET` nuevo y largo, `DATABASE_URL`, `ADMIN_USER` y `ADMIN_PASSWORD` propios, y las credenciales de correo, WhatsApp y Google.
 3. Arranca con `npm start` (o `pm2 start server.js --name aura` para que se reinicie solo). Escucha en `PORT` (3000 por defecto).
 4. Pon HTTPS delante (Nginx, Caddy o el panel del hosting) apuntando al puerto, y `TRUST_PROXY=1`.
-5. La base de datos es el archivo `data/aura.db`: el disco debe ser permanente y conviene copiarlo cada día.
+5. Los datos están en Supabase (`DATABASE_URL`): el disco del servidor no guarda nada. Revisa qué copias de seguridad incluye tu plan.
 6. Cuando tengas el dominio, cambia en `public/index.html` la etiqueta `og:image` a la dirección completa (`https://tudominio.com/share.jpg`) para que la vista previa salga al compartir el enlace.
 
 Sin servidor (GitHub Pages) la web se ve completa y las reservas se envían por WhatsApp; el panel no funciona.

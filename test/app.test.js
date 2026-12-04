@@ -1,8 +1,21 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { parseEnv } from 'node:util';
 import { openDb } from '../db.js';
 import { createApp, seedAdmin, seedStaff, validDate } from '../server.js';
-import { sendReminders } from '../notify.js';
+import { sendReminders, sendEmail } from '../notify.js';
+
+// Only the database address: the rest of .env could send real messages.
+process.env.DATABASE_URL ||= parseEnv(readFileSync(new URL('../.env', import.meta.url), 'utf8')).DATABASE_URL;
+// Each database is a throwaway schema, so the tests never touch the real tables.
+const schemas = [];
+const testDb = async () => {
+  const schema = `test_${process.pid}_${Date.now()}_${schemas.length}`;
+  const d = await openDb(schema);
+  schemas.push([d, schema]);
+  return d;
+};
 
 let db, server, base, cookie = '';
 const nextMonday = (() => { // a bookable Monday 7-13 days ahead (Santo Domingo time)
@@ -17,13 +30,16 @@ const req = (path, { method = 'GET', body, headers = {} } = {}) => fetch(base + 
   body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body) });
 
 before(async () => {
-  db = openDb(':memory:');
-  seedAdmin(db, 'dueno', 'una-clave-larga-123');
+  db = await testDb();
+  await seedAdmin(db, 'dueno', 'una-clave-larga-123');
   server = createApp(db, { secret: 'test-secret', bookingLimit: 1000 }).listen(0);
   await new Promise(r => server.once('listening', r));
   base = `http://127.0.0.1:${server.address().port}`;
 });
-after(() => server.close());
+after(async () => {
+  server?.close();
+  for (const [d, schema] of schemas) { await d.query(`DROP SCHEMA ${schema} CASCADE`); await d.end(); }
+});
 
 test('dates: only Monday-Saturday, from tomorrow to 60 days', () => {
   assert.equal(validDate(nextMonday), true);
@@ -128,6 +144,12 @@ test('security headers, no private files served, no reviews without key', async 
   assert.deepEqual(await (await req('/api/reviews')).json(), { reviews: [] });
 });
 
+test('SMTP settings loaded after startup are used', async () => {
+  Object.assign(process.env, { SMTP_HOST: '127.0.0.1', SMTP_PORT: '1' }); // nothing listens there: trying to send fails
+  try { assert.equal(await sendEmail(db, 'a@test.do', { subject: 's', text: 't' }, { kind: 'test' }), 'failed'); }
+  finally { delete process.env.SMTP_HOST; delete process.env.SMTP_PORT; }
+});
+
 test('logout ends the session', async () => {
   await req('/api/admin/logout', { method: 'POST', body: {} });
   cookie = '';
@@ -135,23 +157,22 @@ test('logout ends the session', async () => {
 });
 
 test('a later booking with the same email cannot change an earlier booking contact', async () => {
-  const { openDb: open } = await import('../db.js');
   const { createBooking, getBooking } = await import('../db.js');
-  const d = open(':memory:');
-  d.prepare("INSERT INTO employees (name) VALUES ('A'), ('B')").run();
-  const first = createBooking(d, { ...booking(), notes: '', lang: 'es' });
-  createBooking(d, { ...booking(), phone: '+1 829 000 0000', name: 'Otro', notes: '', lang: 'es' });
-  assert.equal(getBooking(d, first.id).phone, '+1 809 555 1234');
+  const d = await testDb();
+  await d.query("INSERT INTO employees (name) VALUES ('A'), ('B')");
+  const first = await createBooking(d, { ...booking(), notes: '', lang: 'es' });
+  await createBooking(d, { ...booking(), phone: '+1 829 000 0000', name: 'Otro', notes: '', lang: 'es' });
+  assert.equal((await getBooking(d, first.id)).phone, '+1 809 555 1234');
 });
 
 test('seeded staff: a full slot on one day leaves the other days free', async () => {
-  const { openDb: open, createBooking, availability } = await import('../db.js');
-  const d = open(':memory:');
-  seedStaff(d, 2); seedStaff(d, 2); // second call does nothing
-  assert.equal(d.prepare('SELECT COUNT(*) n FROM employees').get().n, 2);
-  for (const email of ['a@t.do', 'b@t.do']) assert.ok(createBooking(d, { ...booking({ email }), notes: '', lang: 'es' }));
-  assert.equal(createBooking(d, { ...booking({ email: 'c@t.do' }), notes: '', lang: 'es' }), null);
-  assert.deepEqual(availability(d, nextMonday).map(s => s.free), [0, 2, 2]);
+  const { createBooking, availability } = await import('../db.js');
+  const d = await testDb();
+  await seedStaff(d, 2); await seedStaff(d, 2); // second call does nothing
+  assert.equal((await d.query('SELECT COUNT(*)::int n FROM employees')).rows[0].n, 2);
+  for (const email of ['a@t.do', 'b@t.do']) assert.ok(await createBooking(d, { ...booking({ email }), notes: '', lang: 'es' }));
+  assert.equal(await createBooking(d, { ...booking({ email: 'c@t.do' }), notes: '', lang: 'es' }), null);
+  assert.deepEqual((await availability(d, nextMonday)).map(s => s.free), [0, 2, 2]);
   const tuesday = new Date(Date.parse(nextMonday) + 864e5).toISOString().slice(0, 10);
-  assert.deepEqual(availability(d, tuesday).map(s => s.free), [2, 2, 2]);
+  assert.deepEqual((await availability(d, tuesday)).map(s => s.free), [2, 2, 2]);
 });

@@ -4,7 +4,8 @@ import nodemailer from 'nodemailer';
 import { logContact } from './db.js';
 
 const env = process.env;
-const mailer = env.SMTP_HOST ? nodemailer.createTransport({
+let mailer; // created on the first email: .env is loaded after this file
+const getMailer = () => env.SMTP_HOST ? mailer ??= nodemailer.createTransport({
   host: env.SMTP_HOST, port: Number(env.SMTP_PORT || 587), secure: Number(env.SMTP_PORT) === 465,
   auth: { user: env.SMTP_USER, pass: env.SMTP_PASS },
 }) : null;
@@ -33,10 +34,10 @@ export const messages = {
 export async function sendEmail(db, to, { subject, text }, ref = {}) {
   let status = 'skipped', detail = null;
   try {
-    if (mailer) { await mailer.sendMail({ from: env.MAIL_FROM || env.SMTP_USER, to, subject, text }); status = 'sent'; }
+    if (getMailer()) { await mailer.sendMail({ from: env.MAIL_FROM || env.SMTP_USER, to, subject, text }); status = 'sent'; }
     else console.log(`[email skipped] to ${to}: ${subject}`);
   } catch (e) { status = 'failed'; detail = e.message; console.error('email failed:', e.message); }
-  logContact(db, { ...ref, channel: 'email', status, detail: detail || subject });
+  await logContact(db, { ...ref, channel: 'email', status, detail: detail || subject });
   return status;
 }
 
@@ -52,7 +53,7 @@ export async function sendWhatsApp(db, phone, text, ref = {}) {
       status = 'sent';
     } else console.log(`[whatsapp skipped] to ${phone}: ${text.split('\n')[0]}`);
   } catch (e) { status = 'failed'; detail = e.message; console.error('whatsapp failed:', e.message); }
-  logContact(db, { ...ref, channel: 'whatsapp', status, detail: detail || text.slice(0, 200) });
+  await logContact(db, { ...ref, channel: 'whatsapp', status, detail: detail || text.slice(0, 200) });
   return status;
 }
 
@@ -73,10 +74,10 @@ export async function notifyAdmin(db, b) {
 // Hourly: reminders for tomorrow's confirmed bookings (Santo Domingo time, UTC-4, no DST).
 export async function sendReminders(db, now = new Date()) {
   const tomorrow = new Date(now.getTime() - 4 * 3600e3 + 24 * 3600e3).toISOString().slice(0, 10);
-  const due = db.prepare(`SELECT b.* FROM bookings b
-    WHERE b.date = ? AND b.status = 'confirmado' AND b.reminder_sent = 0`).all(tomorrow);
+  const { rows: due } = await db.query(`SELECT b.* FROM bookings b
+    WHERE b.date = $1 AND b.status = 'confirmado' AND b.reminder_sent = 0`, [tomorrow]);
   for (const b of due) {
-    db.prepare('UPDATE bookings SET reminder_sent = 1 WHERE id = ?').run(b.id);
+    await db.query('UPDATE bookings SET reminder_sent = 1 WHERE id = $1', [b.id]);
     await notifyCustomer(db, b, 'reminder');
   }
   return due.length;

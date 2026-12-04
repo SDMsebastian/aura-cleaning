@@ -3,5 +3,5 @@ import { openDb } from './db.js';
 import { seedAdmin } from './server.js';
 try { process.loadEnvFile(); } catch {}
 const [user, pass] = process.argv.slice(2);
-seedAdmin(openDb(), user, pass);
+await seedAdmin(await openDb(), user, pass);
 console.log(`Administrador ${user} listo.`);
