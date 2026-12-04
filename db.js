@@ -90,5 +90,16 @@ export function assignEmployee(db, bookingId, employeeId) {
   return null;
 }
 
+// Their bookings stay, without an employee. Returns false when there is no such employee.
+export function deleteEmployee(db, id) {
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    db.prepare('UPDATE bookings SET employee_id = NULL WHERE employee_id = ?').run(id);
+    const { changes } = db.prepare('DELETE FROM employees WHERE id = ?').run(id);
+    db.exec('COMMIT');
+    return changes > 0;
+  } catch (e) { db.exec('ROLLBACK'); throw e; }
+}
+
 export const logContact = (db, c) => db.prepare(`INSERT INTO contacts (customer_id, booking_id, channel, kind, status, detail)
   VALUES (?, ?, ?, ?, ?, ?)`).run(c.customer_id ?? null, c.booking_id ?? null, c.channel, c.kind, c.status, c.detail ?? null);
